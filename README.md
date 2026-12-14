@@ -51,10 +51,10 @@ Installation adds no Git hooks, scheduled tasks or repository rules. Remove the 
 
 ## Install the CLI
 
-With Git and npm, install the tagged version directly from GitHub. The CLI and skill run the same bundled file.
+Install the versioned release directly from GitHub with npm. The CLI and skill run the same bundled file.
 
 ```sh
-npm install --global git+https://github.com/Parth-Jadhav-2004/ci-replay.git#v1.0.0
+npm install --global https://github.com/Parth-Jadhav-2004/ci-replay/releases/download/v1.0.0/ci-replay-1.0.0.tgz
 ci-replay --help
 ```
 
