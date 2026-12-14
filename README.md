@@ -1,5 +1,6 @@
 # CI Replay
 
+[![npm version](https://img.shields.io/npm/v/ci-replay)](https://www.npmjs.com/package/ci-replay)
 [![CI](https://github.com/Parth-Jadhav-2004/ci-replay/actions/workflows/ci.yml/badge.svg)](https://github.com/Parth-Jadhav-2004/ci-replay/actions/workflows/ci.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -12,19 +13,17 @@ Find recurring GitHub Actions failures in TypeScript pull requests. Replay each 
 Use Node.js 22.20 or later. From your project root, install the skill for Codex with the npm CLI.
 
 ```sh
-npx --package=https://github.com/Parth-Jadhav-2004/ci-replay/releases/download/v1.1.0/ci-replay-1.1.0.tgz ci-replay init
+npx ci-replay init
 ```
 
 The installer copies the skill, compiled CLI, references and demos into `.agents/skills/ci-replay/`. Try **“Use $ci-replay to replay PR 42 from the bundled offline demo.”** No GitHub credentials are needed for this example.
 
-After [installing the CLI](#install-the-cli), use the shorter commands below.
-
 | To install or preview | Command |
 | --- | --- |
-| Preview without writing files | `ci-replay init --dry-run` |
-| Codex for your user account | `ci-replay init --global` |
-| Claude Code in this project | `ci-replay init --agent claude-code` |
-| Cursor in this project | `ci-replay init --agent cursor` |
+| Preview without writing files | `npx ci-replay init --dry-run` |
+| Codex for your user account | `npx ci-replay init --global` |
+| Claude Code in this project | `npx ci-replay init --agent claude-code` |
+| Cursor in this project | `npx ci-replay init --agent cursor` |
 
 Use `--global` with any agent to install under your home directory. Claude Code uses `.claude/skills/` and Cursor uses `.cursor/skills/`. Repeating the command leaves identical files alone. If an earlier version or custom copy exists, back it up and move it aside before installing an update. Installation never creates approvals, Git hooks or repository rules.
 
@@ -74,10 +73,10 @@ Installation adds no Git hooks, scheduled tasks or repository rules. Remove the 
 
 ## Install the CLI
 
-Install the CLI globally with npm. The CLI and skill run the same bundled file.
+Run `npx ci-replay audit` directly or install the [CLI from npm](https://www.npmjs.com/package/ci-replay) globally. The CLI and skill run the same bundled file.
 
 ```sh
-npm install --global https://github.com/Parth-Jadhav-2004/ci-replay/releases/download/v1.1.0/ci-replay-1.1.0.tgz
+npm install --global ci-replay
 ci-replay --help
 ```
 
