@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { analyze } from "./analyze.js";
 import { collect, currentRepo } from "./github.js";
+import { init, initText } from "./init.js";
 import { preflight, samples, settings } from "./preflight.js";
 import {
   baseline,
@@ -13,6 +14,8 @@ import {
 import { input, parse, readJSON } from "./schema.js";
 
 const usage = `CI Replay
+  init      [--agent codex|claude-code|cursor] [--global] [--dry-run]
+            Install the skill for Codex in this project by default.
   audit     [--input export.json | --repo owner/repo] [--days 30] [--save summary.json] [--export runs.json]
   replay    --pr NUMBER [same sources as audit]
   optimize  --plan [same sources as audit]
@@ -39,6 +42,8 @@ async function main() {
   const { values: v } = parseArgs({
     args,
     options: {
+      agent: string,
+      global: flag,
       repo: string,
       days: string,
       pr: string,
@@ -57,6 +62,7 @@ async function main() {
     },
   });
   const allowed: Record<string, string[]> = {
+    init: ["agent", "global", "dry-run"],
     audit: [],
     replay: ["pr"],
     optimize: ["plan"],
@@ -77,6 +83,7 @@ async function main() {
   function print<T>(report: T, render: (report: T) => string) {
     console.log(v.json ? JSON.stringify(report, null, 2) : render(report));
   }
+  if (mode === "init") return print(init(v), initText);
   if (mode === "preflight") {
     if (
       [v.approve, v.revoke, v.record, v["dry-run"]].filter(Boolean).length > 1

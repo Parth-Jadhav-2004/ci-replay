@@ -1,10 +1,16 @@
 {
   "name": "ci-replay",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Replay GitHub Actions failures and try reviewed TypeScript checks locally",
+  "keywords": ["codex", "agent-skills", "github-actions", "ci", "typescript", "cli"],
+  "homepage": "https://github.com/Parth-Jadhav-2004/ci-replay#readme",
+  "bugs": "https://github.com/Parth-Jadhav-2004/ci-replay/issues",
   "type": "module",
   "license": "MIT",
-  "repository": "github:Parth-Jadhav-2004/ci-replay",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Parth-Jadhav-2004/ci-replay.git"
+  },
   "bin": {
     "ci-replay": "ci-replay/scripts/ci-replay.mjs"
   },

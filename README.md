@@ -7,6 +7,29 @@ Find recurring GitHub Actions failures in TypeScript pull requests. Replay each 
 
 [Download the skill ZIP](https://github.com/Parth-Jadhav-2004/ci-replay/releases/latest/download/ci-replay.zip) · [Latest release](https://github.com/Parth-Jadhav-2004/ci-replay/releases/latest) · [How the numbers work](ci-replay/references/analysis.md)
 
+## Quick start
+
+Use Node.js 22.20 or later. From your project root, install the skill for Codex with the npm CLI.
+
+```sh
+npx --package=https://github.com/Parth-Jadhav-2004/ci-replay/releases/download/v1.1.0/ci-replay-1.1.0.tgz ci-replay init
+```
+
+The installer copies the skill, compiled CLI, references and demos into `.agents/skills/ci-replay/`. Try **“Use $ci-replay to replay PR 42 from the bundled offline demo.”** No GitHub credentials are needed for this example.
+
+After [installing the CLI](#install-the-cli), use the shorter commands below.
+
+| To install or preview | Command |
+| --- | --- |
+| Preview without writing files | `ci-replay init --dry-run` |
+| Codex for your user account | `ci-replay init --global` |
+| Claude Code in this project | `ci-replay init --agent claude-code` |
+| Cursor in this project | `ci-replay init --agent cursor` |
+
+Use `--global` with any agent to install under your home directory. Claude Code uses `.claude/skills/` and Cursor uses `.cursor/skills/`. Repeating the command leaves identical files alone. If an earlier version or custom copy exists, back it up and move it aside before installing an update. Installation never creates approvals, Git hooks or repository rules.
+
+You can also install the skill straight from GitHub with `npx skills add Parth-Jadhav-2004/ci-replay -a codex`.
+
 ## Try it offline
 
 Use Node.js 22.20 or later. Extract the download and run these commands from the folder containing `ci-replay/`. The same commands work from a clone of this repository. The compiled script includes its runtime dependencies.
@@ -29,7 +52,7 @@ The synthetic PR shows how a first failure differs from total runner usage.
 
 Type checking failed first on **3 of 5 pushes**. Those pushes used **13 of 22 runner minutes**. The failures could have different causes, and the minutes don't establish savings. One PR provides too little evidence for a permanent rule. The second fixture adds PR 43, which brings type checking to four affected pushes across two PRs. Verify the equivalent local command before trying it.
 
-## Install for Codex
+## Manual installation for Codex
 
 Extract the ZIP and place the entire `ci-replay` folder under `~/.agents/skills/` for your account, or `.agents/skills/` in a trusted project. On Windows the user folder is `%USERPROFILE%\.agents\skills\ci-replay`. Check that `SKILL.md` sits directly in that folder. Restart Codex if discovery needs a refresh. See [Codex skills](https://developers.openai.com/codex/skills/).
 
@@ -51,14 +74,14 @@ Installation adds no Git hooks, scheduled tasks or repository rules. Remove the 
 
 ## Install the CLI
 
-Install the versioned release directly from GitHub with npm. The CLI and skill run the same bundled file.
+Install the CLI globally with npm. The CLI and skill run the same bundled file.
 
 ```sh
-npm install --global https://github.com/Parth-Jadhav-2004/ci-replay/releases/download/v1.0.0/ci-replay-1.0.0.tgz
+npm install --global https://github.com/Parth-Jadhav-2004/ci-replay/releases/download/v1.1.0/ci-replay-1.1.0.tgz
 ci-replay --help
 ```
 
-Or download the [CLI tarball](https://github.com/Parth-Jadhav-2004/ci-replay/releases/latest/download/ci-replay-1.0.0.tgz) and run `npm install --global ./ci-replay-1.0.0.tgz`. Uninstall with `npm uninstall --global ci-replay`.
+For an offline installation, download the CLI tarball from [GitHub Releases](https://github.com/Parth-Jadhav-2004/ci-replay/releases) and pass its local path to `npm install --global`. Uninstall with `npm uninstall --global ci-replay`.
 
 ## Audit your repository
 
