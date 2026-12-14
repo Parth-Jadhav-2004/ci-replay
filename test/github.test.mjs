@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+const bundle = await build({
+  entryPoints: ["src/github.ts"],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  write: false,
+});
+const { collect } = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(bundle.outputFiles[0].text).toString("base64")
+);
+const sha = "a".repeat(40),
+  merge = "b".repeat(40);
+const pr = {
+  number: 12,
+  head: { sha },
+  merged: true,
+  created_at: "2026-01-01T00:00:00Z",
+  merge_commit_sha: merge,
+};
+const run = {
+  id: 2,
+  workflow_id: 3,
+  path: ".github/workflows/ts.yml",
+  run_attempt: 2,
+  event: "pull_request",
+  head_sha: merge,
+  created_at: pr.created_at,
+  html_url: "https://github.com/org/repo/actions/runs/2",
+  pull_requests: [pr],
+};
+const job = {
+  id: 1,
+  name: "test",
+  status: "completed",
+  conclusion: "success",
+  started_at: null,
+  completed_at: null,
+};
+const scan = (get) =>
+  collect("org/repo", 1, undefined, get, Date.parse("2026-01-02T00:00:00Z"));
+test("split capped ranges, paginate attempts, reconcile merge heads and fork associations", async () => {
+  let pages = 0;
+  const paths = [];
+  const s = await scan(async (path) => {
+    paths.push(path);
+    if (!path) return { id: 123 };
+    if (path.startsWith("/actions/runs?")) {
+      pages++;
+      if (pages === 1) return { total_count: 1000, workflow_runs: [] };
+      if (pages === 2)
+        return {
+          total_count: 3,
+          workflow_runs: [
+            run,
+            { ...run, id: 4, pull_requests: [], head_sha: sha },
+            { ...run, id: 5, pull_requests: [pr, pr] },
+          ],
+        };
+      return { total_count: 0, workflow_runs: [] };
+    }
+    if (path.startsWith("/commits")) return [pr];
+    if (path.startsWith("/pulls")) return pr;
+    return {
+      total_count: 101,
+      jobs: path.endsWith("page=2")
+        ? [{ ...job, id: 101 }]
+        : Array.from({ length: 100 }, (_, i) => ({ ...job, id: i + 1 })),
+    };
+  });
+  assert.deepEqual(s.gaps, []);
+  assert.equal(pages, 3);
+  assert.equal(s.runs.length, 6);
+  assert.equal(s.runs[0].headSha, sha);
+  assert.equal(s.runs[2].pr, 12);
+  assert.equal(s.runs[4].pr, null);
+  assert.equal(s.runs[0].jobs.length, 101);
+  assert.ok(
+    paths.includes("/actions/runs/2/attempts/2/jobs?per_page=100&page=2"),
+  );
+});
+test("duplicate pages and rate limits preserve usable first attempt", async () => {
+  const s = await scan(async (path) => {
+    if (!path) return { id: 123 };
+    if (path.startsWith("/actions/runs?"))
+      return { total_count: 101, workflow_runs: [run] };
+    if (path.startsWith("/pulls")) return pr;
+    if (path.includes("attempts/2")) throw new Error("GitHub rate limit");
+    return { total_count: 1, jobs: [job] };
+  });
+  assert.equal(s.runs[0].jobs.length, 1);
+  assert.match(s.gaps.join(" "), /duplicate/);
+  assert.match(s.gaps.join(" "), /rate limit/);
+});

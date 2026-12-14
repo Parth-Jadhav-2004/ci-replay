@@ -1,0 +1,30 @@
+{
+  "name": "ci-replay",
+  "version": "1.0.0",
+  "description": "Replay GitHub Actions failures and try reviewed TypeScript checks locally",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:Parth-Jadhav-2004/ci-replay",
+  "bin": {
+    "ci-replay": "ci-replay/scripts/ci-replay.mjs"
+  },
+  "files": [
+    "ci-replay"
+  ],
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "build": "node --experimental-strip-types build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run typecheck && npm run build && node --test test/*.test.mjs",
+    "demo": "node ci-replay/scripts/ci-replay.mjs audit --input ci-replay/assets/demo.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "esbuild": "0.27.7",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}

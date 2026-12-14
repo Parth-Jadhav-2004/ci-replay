@@ -1,0 +1,7 @@
+node_modules/
+.ci-replay/
+*.zip
+*.tgz
+.env*
+.DS_Store
+coverage/

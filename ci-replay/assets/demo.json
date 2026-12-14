@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "repo": "example/tiny-web",
+  "repoId": 888,
+  "since": "2026-01-01T00:00:00Z",
+  "until": "2026-01-08T00:00:00Z",
+  "gaps": [],
+  "pulls": [
+    {
+      "number": 42,
+      "createdAt": "2026-01-02T09:00:00.000Z",
+      "merged": true,
+      "firstKnown": true,
+      "complete": true
+    }
+  ],
+  "runs": [
+    {
+      "id": 4200,
+      "workflowId": 1,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "attempt": 1,
+      "sha": "0000000000000000000000000000000000001068",
+      "headSha": "0000000000000000000000000000000000001068",
+      "url": "https://github.com/example/tiny-web/actions/runs/4200",
+      "pr": 42,
+      "createdAt": "2026-01-02T09:01:00.000Z",
+      "pushedAt": "2026-01-02T09:00:00.000Z",
+      "jobs": [
+        {
+          "id": 42000,
+          "name": "typecheck",
+          "status": "completed",
+          "conclusion": "failure",
+          "startedAt": "2026-01-02T09:01:00.000Z",
+          "completedAt": "2026-01-02T09:04:00.000Z"
+        },
+        {
+          "id": 42001,
+          "name": "lint",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-01-02T09:01:00.000Z",
+          "completedAt": "2026-01-02T09:02:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": 4201,
+      "workflowId": 1,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "attempt": 1,
+      "sha": "0000000000000000000000000000000000001069",
+      "headSha": "0000000000000000000000000000000000001069",
+      "url": "https://github.com/example/tiny-web/actions/runs/4201",
+      "pr": 42,
+      "createdAt": "2026-01-02T09:11:00.000Z",
+      "pushedAt": "2026-01-02T09:10:00.000Z",
+      "jobs": [
+        {
+          "id": 42010,
+          "name": "typecheck",
+          "status": "completed",
+          "conclusion": "failure",
+          "startedAt": "2026-01-02T09:11:00.000Z",
+          "completedAt": "2026-01-02T09:15:00.000Z"
+        },
+        {
+          "id": 42011,
+          "name": "lint",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-01-02T09:11:00.000Z",
+          "completedAt": "2026-01-02T09:12:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": 4202,
+      "workflowId": 1,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "attempt": 1,
+      "sha": "000000000000000000000000000000000000106a",
+      "headSha": "000000000000000000000000000000000000106a",
+      "url": "https://github.com/example/tiny-web/actions/runs/4202",
+      "pr": 42,
+      "createdAt": "2026-01-02T09:21:00.000Z",
+      "pushedAt": "2026-01-02T09:20:00.000Z",
+      "jobs": [
+        {
+          "id": 42020,
+          "name": "typecheck",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-01-02T09:21:00.000Z",
+          "completedAt": "2026-01-02T09:23:00.000Z"
+        },
+        {
+          "id": 42021,
+          "name": "lint",
+          "status": "completed",
+          "conclusion": "failure",
+          "startedAt": "2026-01-02T09:21:00.000Z",
+          "completedAt": "2026-01-02T09:22:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": 4203,
+      "workflowId": 1,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "attempt": 1,
+      "sha": "000000000000000000000000000000000000106b",
+      "headSha": "000000000000000000000000000000000000106b",
+      "url": "https://github.com/example/tiny-web/actions/runs/4203",
+      "pr": 42,
+      "createdAt": "2026-01-02T09:31:00.000Z",
+      "pushedAt": "2026-01-02T09:30:00.000Z",
+      "jobs": [
+        {
+          "id": 42030,
+          "name": "typecheck",
+          "status": "completed",
+          "conclusion": "failure",
+          "startedAt": "2026-01-02T09:31:00.000Z",
+          "completedAt": "2026-01-02T09:34:00.000Z"
+        },
+        {
+          "id": 42031,
+          "name": "lint",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-01-02T09:31:00.000Z",
+          "completedAt": "2026-01-02T09:32:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": 4204,
+      "workflowId": 1,
+      "workflow": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "attempt": 1,
+      "sha": "000000000000000000000000000000000000106c",
+      "headSha": "000000000000000000000000000000000000106c",
+      "url": "https://github.com/example/tiny-web/actions/runs/4204",
+      "pr": 42,
+      "createdAt": "2026-01-02T09:41:00.000Z",
+      "pushedAt": "2026-01-02T09:40:00.000Z",
+      "jobs": [
+        {
+          "id": 42040,
+          "name": "typecheck",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-01-02T09:41:00.000Z",
+          "completedAt": "2026-01-02T09:46:00.000Z"
+        },
+        {
+          "id": 42041,
+          "name": "lint",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-01-02T09:41:00.000Z",
+          "completedAt": "2026-01-02T09:42:00.000Z"
+        }
+      ]
+    }
+  ]
+}
