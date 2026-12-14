@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="696" height="168" viewBox="0 0 696 168" role="img" aria-labelledby="title desc">
+  <title id="title">CI Replay</title>
+  <desc id="desc">A mint replay arrow around a coral failed check, on a dark navy background.</desc>
+  <rect x="1" y="1" width="694" height="166" rx="23" fill="#0D1628" stroke="#33445B" stroke-width="2"/>
+  <rect x="26" y="26" width="116" height="116" rx="28" fill="#16263C" stroke="#33445B" stroke-width="1.5"/>
+  <g fill="none" stroke="#7AF1C6" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M109 72a27 27 0 1 0 0 24"/>
+    <path d="M109 58v15H94"/>
+  </g>
+  <g fill="none" stroke="#FF9C92" stroke-width="4.5" stroke-linecap="round">
+    <path d="m78 78 12 12m0-12L78 90"/>
+  </g>
+  <text x="167" y="98" fill="#FFF6E8" font-family="system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="47" font-weight="750" letter-spacing="-1.5">CI Replay</text>
+  <g fill="none" stroke="#435570" stroke-width="3" stroke-linecap="round">
+    <path d="M447 85h53q18 0 29-18t30-18h15"/>
+    <path d="M500 85q18 0 29 18t30 18h66"/>
+    <path d="M501 85h117"/>
+  </g>
+  <g stroke-width="2">
+    <circle cx="447" cy="85" r="8" fill="#0D1628" stroke="#8EA8C9"/>
+    <circle cx="491" cy="85" r="8" fill="#0D1628" stroke="#8EA8C9"/>
+    <circle cx="579" cy="49" r="10" fill="#311D2B" stroke="#FF9C92"/>
+    <circle cx="618" cy="85" r="10" fill="#311D2B" stroke="#FF9C92"/>
+    <circle cx="630" cy="121" r="12" fill="#15372F" stroke="#7AF1C6"/>
+  </g>
+  <g fill="none" stroke="#FF9C92" stroke-width="1.6" stroke-linecap="round">
+    <path d="m576 46 6 6m0-6-6 6m39 30 6 6m0-6-6 6"/>
+  </g>
+  <path d="m625 121 3 3 7-7" fill="none" stroke="#7AF1C6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
