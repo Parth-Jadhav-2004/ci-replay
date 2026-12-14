@@ -10,14 +10,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import {
-  delimiter,
-  isAbsolute,
-  join,
-  matchesGlob,
-  relative,
-  sep,
-} from "node:path";
+import { delimiter, isAbsolute, join, matchesGlob, sep } from "node:path";
 import { homedir } from "node:os";
 import {
   config,
@@ -30,13 +23,13 @@ import {
 } from "./schema.js";
 
 const win = process.platform === "win32";
-const root = realpathSync(process.cwd());
+const root = realpathSync.native(process.cwd());
 const hash = (data: string | Buffer) =>
   createHash("sha256").update(data).digest("hex");
 const state = join(homedir(), ".ci-replay-state", hash(root));
 const history = join(state, "history.jsonl");
 function localFile(file: string) {
-  const resolved = realpathSync(file);
+  const resolved = realpathSync.native(file);
   if (!resolved.startsWith(root + sep) || !statSync(resolved).isFile())
     throw new Error("Expected regular file inside the checkout.");
   return resolved;
@@ -304,7 +297,11 @@ export async function preflight(
     record?: boolean;
   },
 ) {
-  if (relative(root, realpathSync(git("rev-parse", "--show-toplevel").trim())))
+  // Git and Node can spell the same Windows path with long and short names.
+  if (
+    git("rev-parse", "--show-prefix").trim() ||
+    git("rev-parse", "--is-inside-work-tree").trim() !== "true"
+  )
     throw new Error("Run preflight at the repository root.");
   if (state.startsWith(root + sep))
     throw new Error("Approval storage must be outside the checkout.");

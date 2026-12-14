@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { workspace, load, write } from "./helpers.mjs";
+import { cli, workspace, load, write } from "./helpers.mjs";
 
 function repo(t) {
   const w = workspace(t),
@@ -50,6 +50,17 @@ function repo(t) {
   const pre = (args = [], code = 0) => run(["preflight", ...args], code);
   return { ...w, git, pre, check, configure };
 }
+test("preflight still refuses a nested working directory", (t) => {
+  const { file } = repo(t);
+  assert.throws(
+    () =>
+      execFileSync(process.execPath, [cli, "preflight", "--dry-run"], {
+        cwd: file("src"),
+        stdio: "pipe",
+      }),
+    /repository root/,
+  );
+});
 test("review, approve, catch seeded error, repair, measure and revoke", (t) => {
   const { file, pre, git, run } = repo(t);
   writeFileSync(file("docs.md"), "unrelated");
