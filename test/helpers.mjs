@@ -3,9 +3,9 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
-export const cli = resolve("skills/scripts/ci-replay.mjs");
-export const demo = resolve("skills/assets/demo.json");
-export const multi = resolve("skills/assets/demo-multi-pr.json");
+export const cli = resolve("skills/ci-replay/scripts/ci-replay.mjs");
+export const demo = resolve("skills/ci-replay/assets/demo.json");
+export const multi = resolve("skills/ci-replay/assets/demo-multi-pr.json");
 export const load = (f = demo) => JSON.parse(readFileSync(f, "utf8"));
 export const write = (p, x) => writeFileSync(p, JSON.stringify(x));
 export function workspace(t) {

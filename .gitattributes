@@ -1,3 +1,4 @@
 * text=auto eol=lf
-skills/scripts/ci-replay.mjs linguist-generated=true
-skills/assets/*.json linguist-generated=true
+skills/ci-replay/scripts/ci-replay.mjs linguist-generated=true
+skills/ci-replay/scripts/ci-replay.mjs.map linguist-generated=true
+skills/ci-replay/assets/*.json linguist-generated=true

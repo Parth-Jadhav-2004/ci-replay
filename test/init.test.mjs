@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -20,7 +21,7 @@ test("init previews, installs a complete standalone Codex skill and repeats safe
   const result = run(["init"]);
   assert.equal(result.status, "installed");
   const target = file(".agents/skills/ci-replay");
-  const source = resolve("skills");
+  const source = resolve("skills/ci-replay");
   const tree = (folder) => readdirSync(folder, { recursive: true }).sort();
   assert.deepEqual(tree(target), tree(source));
   assert.deepEqual(readdirSync(dir), [".agents"]);
@@ -81,4 +82,92 @@ test("init refuses redirected parent directories", (t) => {
   );
   assert.match(run(["init"], 2).error, /symlink/);
   assert.deepEqual(readdirSync(file("other")), []);
+});
+
+test("init detects project agents, supports explicit overrides and --agent all", (t) => {
+  const { run, dir, file } = workspace(t);
+  writeFileSync(file("CLAUDE.md"), "");
+  mkdirSync(file(".cursor"));
+  assert.deepEqual(
+    run(["init", "--dry-run"]).installations.map((i) => i.agent),
+    ["claude-code", "cursor"],
+  );
+  assert.deepEqual(readdirSync(dir).sort(), [".cursor", "CLAUDE.md"]);
+  assert.equal(run(["init", "--agent", "cursor"]).agent, "cursor");
+  assert.ok(!existsSync(file(".claude")));
+  const result = run(["init"]);
+  assert.deepEqual(
+    result.installations.map((i) => i.status),
+    ["installed", "already installed"],
+  );
+  assert.ok(!existsSync(file(".agents")));
+  const all = run(["init", "--agent", "all"]);
+  assert.equal(all.installations.length, 3);
+  assert.ok(
+    existsSync(file(".agents/skills/ci-replay/scripts/ci-replay.mjs.map")),
+  );
+  assert.deepEqual(
+    run(["init", "--update", "--agent", "all"]).installations.map(
+      (i) => i.status,
+    ),
+    Array(3).fill("already installed"),
+  );
+});
+
+test("a conflicting destination blocks all writes, including --update", (t) => {
+  const { run, file } = workspace(t);
+  const installed = run(["init", "--agent", "cursor"]).target;
+  writeFileSync(join(installed, "SKILL.md"), "my notes");
+  assert.match(
+    run(["init", "--agent", "all", "--update"], 2).error,
+    /Existing skill differs/,
+  );
+  assert.equal(readFileSync(join(installed, "SKILL.md"), "utf8"), "my notes");
+  assert.ok(!existsSync(file(".agents")));
+  assert.ok(!existsSync(file(".claude")));
+});
+
+test("update recognizes a real v1.2.1 tree, refuses extra files and preserves edits", (t) => {
+  const { run, file } = workspace(t);
+  let paths;
+  try {
+    paths = execFileSync(
+      "git",
+      ["ls-tree", "-r", "--name-only", "v1.2.1:skills"],
+      { stdio: "pipe", encoding: "utf8" },
+    )
+      .trim()
+      .split("\n");
+  } catch (error) {
+    if (process.env.GITHUB_ACTIONS) throw error;
+    return t.skip("Requires Git tag v1.2.1");
+  }
+  const target = file(".agents/skills/ci-replay");
+  for (const name of paths) {
+    mkdirSync(join(target, name, ".."), { recursive: true });
+    writeFileSync(
+      join(target, name),
+      execFileSync("git", ["show", "v1.2.1:skills/" + name]),
+    );
+  }
+  const skill = join(target, "SKILL.md");
+  const original = readFileSync(skill);
+  assert.match(run(["init"], 2).error, /--update/);
+  assert.equal(run(["init", "--update", "--dry-run"]).status, "would update");
+  assert.deepEqual(readFileSync(skill), original);
+  writeFileSync(join(target, "notes"), "keep this");
+  run(["init", "--update"], 2);
+  assert.equal(readFileSync(join(target, "notes"), "utf8"), "keep this");
+  rmSync(join(target, "notes"));
+  writeFileSync(skill, "customized");
+  run(["init", "--update"], 2);
+  assert.equal(readFileSync(skill, "utf8"), "customized");
+  writeFileSync(skill, original);
+  assert.equal(run(["init", "--update"]).status, "updated");
+  assert.deepEqual(
+    readFileSync(skill),
+    readFileSync("skills/ci-replay/SKILL.md"),
+  );
+  assert.equal(run(["init"]).status, "already installed");
+  assert.deepEqual(readdirSync(file(".agents/skills")), ["ci-replay"]);
 });

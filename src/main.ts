@@ -14,8 +14,9 @@ import {
 import { input, parse, readJSON } from "./schema.js";
 
 const usage = `CI Replay
-  init      [--agent codex|claude-code|cursor] [--global] [--dry-run]
-            Install the skill for Codex in this project by default.
+  init      [--agent codex|claude-code|cursor|all] [--global] [--update] [--dry-run]
+            Detect agents in the target directory, defaulting to Codex.
+            --update replaces only recognized, unmodified earlier releases.
   audit     [--input export.json | --repo owner/repo] [--days 30] [--save summary.json] [--export runs.json]
   replay    --pr NUMBER [same sources as audit]
   optimize  --plan [same sources as audit]
@@ -44,6 +45,7 @@ async function main() {
     options: {
       agent: string,
       global: flag,
+      update: flag,
       repo: string,
       days: string,
       pr: string,
@@ -62,7 +64,7 @@ async function main() {
     },
   });
   const allowed: Record<string, string[]> = {
-    init: ["agent", "global", "dry-run"],
+    init: ["agent", "global", "update", "dry-run"],
     audit: [],
     replay: ["pr"],
     optimize: ["plan"],
