@@ -1,71 +1,70 @@
 <div align="center">
 
-# CI Replay
+<img src=".github/branding/readme-header.svg" alt="CI Replay" width="696">
 
-**Find the GitHub Actions failures that keep coming back, and catch them before you push.**
+# Replay GitHub Actions failures, push by push
 
-[![npm](https://img.shields.io/npm/v/ci-replay?color=cb3837&logo=npm)](https://www.npmjs.com/package/ci-replay)
+Find the check that fails first, see whether it passes on a rerun, and surface one local check worth trying before your next push.
+
+[![npm version](https://img.shields.io/npm/v/ci-replay?style=flat-square&logo=npm)](https://www.npmjs.com/package/ci-replay)
 [![CI](https://github.com/Parth-Jadhav-2004/ci-replay/actions/workflows/ci.yml/badge.svg)](https://github.com/Parth-Jadhav-2004/ci-replay/actions/workflows/ci.yml)
-[![Node](https://img.shields.io/node/v/ci-replay?color=339933&logo=nodedotjs&logoColor=white)](https://nodejs.org)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![MIT license](https://img.shields.io/badge/license-MIT-51607a?style=flat-square)](LICENSE)
 
-An agent skill for **Codex**, **Claude Code** and **Cursor**.
+**Codex, Claude Code, Cursor, or a standalone CLI**
+
+[Quick start](#quick-start) · [See a replay](#see-a-replay) · [Releases](https://github.com/Parth-Jadhav-2004/ci-replay/releases)
 
 </div>
 
-## Install
+## Quick start
+
+From your project root, with **Node.js 22.20 or later**:
 
 ```sh
 npx ci-replay@latest init
 ```
 
-CI Replay detects which agents your project uses and installs the skill for each one. If it finds no agent files, it defaults to Codex. Add `--global` to detect agents in your home directory and install the skill for all your projects.
+Then run `$ci-replay` in **Codex**, or `/ci-replay` in **Claude Code** or **Cursor**. CI Replay detects your project's agents and defaults to Codex when it finds no agent files.
 
-Requires Node.js 22.20 or later. To pick an agent yourself, use `--agent codex`, `--agent claude-code`, `--agent cursor` or `--agent all`.
+<details>
+<summary>Choose an agent, install globally, or update</summary>
 
-To upgrade an unmodified installation, run `npx ci-replay@latest init --update`. CI Replay leaves customized copies untouched.
+- Choose an agent with `--agent codex`, `--agent claude-code`, `--agent cursor`, or `--agent all`.
+- Pass `--global` to install for all your projects using the agents detected in your home directory.
+- Run `npx ci-replay@latest init --update` to update an unmodified installation. Customized copies are left untouched.
 
-## Use it
+</details>
 
-Ask your agent to run CI Replay from your project root.
+**CLI only?** Run `npx ci-replay@latest audit` from your Git repository. A live audit uses an existing GitHub login or a read-only token.
 
-| Agent               | Prompt       |
-| ------------------- | ------------ |
-| Claude Code, Cursor | `/ci-replay` |
-| Codex               | `$ci-replay` |
+## See a replay
 
-It reviews the last 30 days of pull requests and answers three questions.
+**PR #42 · synthetic TypeScript example**
 
-- **What fails first?** Which checks break on the first push of a PR.
-- **Did a rerun pass?** Whether the same check passed on the same commit, a sign the failure may be intermittent.
-- **What does it cost?** How much runner time those pushes used.
+| Push | 01 | 02 | 03 | 04 | 05 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| First failed check | `typecheck` | `typecheck` | `lint` | `typecheck` | All passed |
+| Runner time, all jobs | 4 min | 5 min | 3 min | 4 min | 6 min |
 
-When a pattern repeats, it suggests one check you could run before your next push.
+**What stands out:** `typecheck` failed first on **3 of 5 pushes**. Those pushes used **13 of 22 runner minutes** across all jobs. That is a place to investigate, not a savings estimate or proof that the failures share a cause.
 
-## Example
+From a clone of this repository, replay the [bundled fixture](skills/ci-replay/assets/demo.json) offline without a GitHub login:
 
-Condensed output from the bundled synthetic demo data.
-
-```text
-CI Replay · example/tiny-web
-
-First pushes: 0/1 passed (0%)
-Runner time:  22 min
-
-- typecheck failed first on 3/5 pushes (13 runner min across all jobs)
-- lint      failed first on 1/5 pushes  (3 runner min across all jobs)
+```sh
+node skills/ci-replay/scripts/ci-replay.mjs replay --pr 42 --input skills/ci-replay/assets/demo.json
 ```
 
-## Safe by default
+## What CI Replay tells you
 
-- The audit reads GitHub metadata. It changes no files and runs none of your project's code.
-- It uses a GitHub login or token you already have. It never starts a login or prints credentials.
-- A local pre-push check runs only after you approve that exact command.
+| Question | What you get |
+| :--- | :--- |
+| What keeps failing? | A timeline of PR pushes and the first failed check on each. |
+| Did a rerun pass? | Rerun results on the same commit, so you can spot intermittent failures. |
+| What might I catch earlier? | One candidate check to try locally when the same pattern repeats. |
+
+By default a live audit looks back 30 days. It reads GitHub metadata without changing files, fetching logs, or running project code. CI Replay uses the GitHub credentials you already have and never starts a login. A local pre-push check runs only after you approve the exact command.
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up. Report security issues [privately](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up. Report security issues [privately](SECURITY.md). Released under the [MIT license](LICENSE).
 
-## License
-
-[MIT](LICENSE) © Parth Jadhav
