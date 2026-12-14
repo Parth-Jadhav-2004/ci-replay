@@ -17,19 +17,21 @@ export function currentRepo() {
     throw new Error("Specify --repo owner/repo or --input export.json.");
   return match[1];
 }
-function token() {
+function token(): string | undefined {
   const env = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
   if (env) return env;
   try {
-    return execFileSync("gh", ["auth", "token", "--hostname", "github.com"], {
-      encoding: "utf8",
-      stdio: "pipe",
-      timeout: 10000,
-    }).trim();
-  } catch {
-    throw new Error(
-      "GitHub read access unavailable. Sign in with gh auth login or use audit --input <export.json> offline.",
+    return (
+      execFileSync("gh", ["auth", "token", "--hostname", "github.com"], {
+        encoding: "utf8",
+        stdio: "pipe",
+        env: { ...process.env, GH_PROMPT_DISABLED: "1" },
+        timeout: 10000,
+      }).trim() || undefined
     );
+  } catch {
+    // GitHub also serves public Actions metadata without a login.
+    return undefined;
   }
 }
 type Ref = { number: number; head?: { sha: string } };
@@ -68,7 +70,7 @@ function client(repo: string): Get {
       try {
         res = await fetch("https://api.github.com/repos/" + repo + path, {
           headers: {
-            Authorization: "Bearer " + auth,
+            ...(auth ? { Authorization: "Bearer " + auth } : {}),
             Accept: "application/vnd.github+json",
           },
           redirect: "error",
@@ -115,7 +117,7 @@ export async function collect(
   if (!meta)
     throw new Error(
       [...gaps].join(" ") +
-        ". Check repository read access or use --input export.json offline.",
+        ". Verify the repository and existing GitHub read access or use --input export.json offline.",
     );
   const raw = new Map<number, RawRun>();
   async function window(start: number, end: number): Promise<void> {

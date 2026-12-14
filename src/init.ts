@@ -109,8 +109,8 @@ export function initText(result: ReturnType<typeof init>) {
     result.target,
     result.status === "would install"
       ? "No files written. Omit --dry-run to install."
-      : "Try in your agent: " +
+      : "Run " +
         prompt +
-        " Replay PR 42 from the bundled offline demo.",
+        " in your agent to audit the last 30 days of CI in this repository.",
   ].join("\n");
 }

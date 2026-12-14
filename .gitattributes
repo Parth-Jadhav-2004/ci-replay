@@ -1,3 +1,3 @@
 * text=auto eol=lf
-ci-replay/scripts/ci-replay.mjs linguist-generated=true
-ci-replay/assets/*.json linguist-generated=true
+skills/scripts/ci-replay.mjs linguist-generated=true
+skills/assets/*.json linguist-generated=true

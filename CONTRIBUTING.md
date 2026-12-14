@@ -8,13 +8,15 @@ npm test
 npm run demo
 ```
 
-The TypeScript sources live in `src/`. Edit those files, then run `npm run build` and commit the generated CLI and JSON schemas with the source. The skill is self-contained in `ci-replay/`. Avoid relying on a development checkout in its instructions. Format changed source with `npx prettier --write src test build.mjs`.
+The TypeScript sources live in `src/`. Edit those files, then run `npm run build` and commit the generated CLI and JSON schemas with the source. The skill is self-contained in `skills/`. Avoid relying on a development checkout in its instructions. Format changed source with `npx prettier --write src test build.mjs`.
 
 ## Verification
 
 The automated tests use the shipped CLI, disposable Git repositories and a simulated GitHub API. No credentials are required. GitHub Actions also runs the demo before dependency installation on Windows, macOS and Linux.
 
-For a manual acceptance pass, start with the offline commands in the README and repeat the first prompt in Codex. Confirm five pushes, 22 total minutes and 13 minutes on pushes with type checking first. Check the two-PR fixture separately. A generic request such as “add a toolbar button” should leave CI Replay idle.
+For a manual acceptance pass, start with the offline commands in the README and repeat the demo prompt in Codex. Confirm five pushes, 22 total minutes and 13 minutes on pushes with type checking first. Check the two-PR fixture separately. A generic request such as “add a toolbar button” should leave CI Replay idle.
+
+Run `$ci-replay` with no arguments in a public GitHub checkout. Expect a read-only 30-day audit without questions. Repeat in a scratch repository without a remote and verify that the agent describes the missing history, inspects available workflows and never substitutes the demo. Check that a requested preflight leaves unapproved commands untouched.
 
 To exercise local approval in a disposable empty folder with the released CLI installed, run these commands.
 
@@ -35,4 +37,4 @@ For live validation, use a public TypeScript repository with recent PR activity 
 
 ## Packaging
 
-Run `npm pack` for the standalone CLI. For a skill archive, include the tracked `ci-replay/` tree with its license. Extract in a clean directory and run the README demo before release. Keep real identifiers and logs out of examples.
+Run `npm pack` for the standalone CLI. For a skill archive, include the tracked `skills/` tree with its license. Extract in a clean directory and run the README demo before release. Keep real identifiers and logs out of examples.

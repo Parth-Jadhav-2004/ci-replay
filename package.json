@@ -1,8 +1,15 @@
 {
   "name": "ci-replay",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Replay GitHub Actions failures and try reviewed TypeScript checks locally",
-  "keywords": ["codex", "agent-skills", "github-actions", "ci", "typescript", "cli"],
+  "keywords": [
+    "codex",
+    "agent-skills",
+    "github-actions",
+    "ci",
+    "typescript",
+    "cli"
+  ],
   "homepage": "https://github.com/Parth-Jadhav-2004/ci-replay#readme",
   "bugs": "https://github.com/Parth-Jadhav-2004/ci-replay/issues",
   "type": "module",
@@ -12,10 +19,10 @@
     "url": "git+https://github.com/Parth-Jadhav-2004/ci-replay.git"
   },
   "bin": {
-    "ci-replay": "ci-replay/scripts/ci-replay.mjs"
+    "ci-replay": "skills/scripts/ci-replay.mjs"
   },
   "files": [
-    "ci-replay"
+    "skills"
   ],
   "engines": {
     "node": ">=22.20.0"
@@ -24,7 +31,7 @@
     "build": "node --experimental-strip-types build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && npm run build && node --test test/*.test.mjs",
-    "demo": "node ci-replay/scripts/ci-replay.mjs audit --input ci-replay/assets/demo.json"
+    "demo": "node skills/scripts/ci-replay.mjs audit --input skills/assets/demo.json"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

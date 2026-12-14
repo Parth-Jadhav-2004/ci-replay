@@ -20,7 +20,7 @@ test("init previews, installs a complete standalone Codex skill and repeats safe
   const result = run(["init"]);
   assert.equal(result.status, "installed");
   const target = file(".agents/skills/ci-replay");
-  const source = resolve("ci-replay");
+  const source = resolve("skills");
   const tree = (folder) => readdirSync(folder, { recursive: true }).sort();
   assert.deepEqual(tree(target), tree(source));
   assert.deepEqual(readdirSync(dir), [".agents"]);

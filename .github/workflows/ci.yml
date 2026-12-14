@@ -25,4 +25,4 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Check the published bundle and schemas
-        run: git diff --exit-code -- ci-replay
+        run: git diff --exit-code -- skills

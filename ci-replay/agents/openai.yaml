@@ -1,4 +1,0 @@
-interface:
-  display_name: "CI Replay"
-  short_description: "Trace recurring GitHub Actions failures across pushes"
-  default_prompt: "Use $ci-replay to audit the last 30 days of GitHub Actions and suggest one local check."

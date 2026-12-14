@@ -1,6 +1,8 @@
 # GitHub Actions collection
 
-Run from a repository with a GitHub.com origin or specify `--repo owner/repo`. Use an existing `GH_TOKEN`, `GITHUB_TOKEN` or GitHub CLI login. Never print a token. Read access to repository metadata, Actions and pull requests is sufficient for ordinary linked runs. The fallback lookup of PRs by commit may also need Contents read access. If credentials are unavailable, ask for a metadata export or use the offline demo.
+Run from a repository with a GitHub.com origin or specify `--repo owner/repo`. The CLI checks `GH_TOKEN`, `GITHUB_TOKEN` and an existing GitHub CLI session, then tries public metadata anonymously if none is available. Anonymous reads have a smaller rate limit. Never print a token or initiate a login. Read access to repository metadata, Actions and pull requests is sufficient for ordinary linked runs. The fallback lookup of PRs by commit may also need Contents read access.
+
+If access fails, keep any partial report. If there is no usable report, inspect the matching local workflow and package manifests without executing them. State that recurrence and timings cannot be measured. A private repository requires existing read access or a supplied export. Only run synthetic demos when explicitly requested.
 
 The collector reads [workflow runs](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository) created in the selected UTC interval, splitting capped searches to one-second precision. It requests [jobs for each attempt](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt) individually, paging by 100. It retries transient failures twice, stops on rate limits and reports gaps. Wide windows in busy repositories can consume many API requests. Narrow the window if needed.
 

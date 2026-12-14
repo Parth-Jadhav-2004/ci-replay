@@ -9,7 +9,7 @@ Group by repository, PR and recorded head SHA. Order pushes by the earliest asso
 
 ## One action
 
-Start with at least three qualifying pushes on at least two PRs. Override with positive `minPushes` and `minPRs` in the config. Prefer one confirmed fast mapping with local measurements. For a name-only lead, ask the maintainer to verify a mapping first. Inspect the command, working directory, versions, prerequisites, relevant paths and scripts. If no pattern qualifies, explain the observation without adding a permanent rule.
+Start with at least three qualifying pushes on at least two PRs. Override with positive `minPushes` and `minPRs` in the config. Prefer one confirmed fast mapping with local measurements. For a name-only lead, inspect the command, working directory, versions, prerequisites, relevant paths and scripts yourself. If equivalence remains uncertain, report what is missing and leave the mapping unapproved. If no pattern qualifies, explain the observation without adding a permanent rule.
 
 ## Follow-up
 

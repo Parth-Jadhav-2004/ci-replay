@@ -6,7 +6,7 @@
 
 Find recurring GitHub Actions failures in TypeScript pull requests. Replay each push, try one reviewed local check and measure what happens next. CI Replay works as a **Codex skill** or a **standalone CLI**.
 
-[Download the skill ZIP](https://github.com/Parth-Jadhav-2004/ci-replay/releases/latest/download/ci-replay.zip) · [Latest release](https://github.com/Parth-Jadhav-2004/ci-replay/releases/latest) · [How the numbers work](ci-replay/references/analysis.md)
+[Download the skill ZIP](https://github.com/Parth-Jadhav-2004/ci-replay/releases/latest/download/ci-replay.zip) · [Latest release](https://github.com/Parth-Jadhav-2004/ci-replay/releases/latest) · [How the numbers work](skills/references/analysis.md)
 
 ## Quick start
 
@@ -16,7 +16,18 @@ Use Node.js 22.20 or later. From your project root, install the skill for Codex 
 npx ci-replay init
 ```
 
-The installer copies the skill, compiled CLI, references and demos into `.agents/skills/ci-replay/`. Try **“Use $ci-replay to replay PR 42 from the bundled offline demo.”** No GitHub credentials are needed for this example.
+The installer copies the skill, compiled CLI, references and demos into `.agents/skills/ci-replay/`. To skip npm's own package download confirmation, use `npx --yes ci-replay init`. Installation only copies files.
+
+In Codex, invoke **`$ci-replay`**. No parameters or setup interview are needed. The agent audits the current GitHub repository over the last 30 days, checks coverage, inspects relevant workflows and package scripts, and returns the strongest supported finding. It recommends one change when the evidence supports it.
+
+### What happens without input
+
+- The default audit is read-only. The agent uses a supplied export offline or resolves the repository from Git. It can read public Actions metadata without a login when GitHub permits it.
+- If history is unavailable, the agent reviews available local configuration and reports the limitation. It never substitutes demo data for missing history.
+- For a requested preflight, the agent runs approved matches in trusted checkouts and lists blocked checks. It skips new or changed commands without pausing for a decision. See [local approvals](skills/references/preflight.md).
+- The agent host can still require permissions for tools and network access. CI Replay never changes those settings.
+
+### Installation options
 
 | To install or preview | Command |
 | --- | --- |
@@ -31,12 +42,12 @@ You can also install the skill straight from GitHub with `npx skills add Parth-J
 
 ## Try it offline
 
-Use Node.js 22.20 or later. Extract the download and run these commands from the folder containing `ci-replay/`. The same commands work from a clone of this repository. The compiled script includes its runtime dependencies.
+Use Node.js 22.20 or later. Extract the download and run these commands from the folder containing `skills/`. The same commands work from a clone of this repository. The compiled script includes its runtime dependencies.
 
 ```sh
-node ci-replay/scripts/ci-replay.mjs audit --input ci-replay/assets/demo.json
-node ci-replay/scripts/ci-replay.mjs replay --pr 42 --input ci-replay/assets/demo.json
-node ci-replay/scripts/ci-replay.mjs optimize --plan --input ci-replay/assets/demo-multi-pr.json
+node skills/scripts/ci-replay.mjs audit --input skills/assets/demo.json
+node skills/scripts/ci-replay.mjs replay --pr 42 --input skills/assets/demo.json
+node skills/scripts/ci-replay.mjs optimize --plan --input skills/assets/demo-multi-pr.json
 ```
 
 The synthetic PR shows how a first failure differs from total runner usage.
@@ -53,12 +64,14 @@ Type checking failed first on **3 of 5 pushes**. Those pushes used **13 of 22 ru
 
 ## Manual installation for Codex
 
-Extract the ZIP and place the entire `ci-replay` folder under `~/.agents/skills/` for your account, or `.agents/skills/` in a trusted project. On Windows the user folder is `%USERPROFILE%\.agents\skills\ci-replay`. Check that `SKILL.md` sits directly in that folder. Restart Codex if discovery needs a refresh. See [Codex skills](https://developers.openai.com/codex/skills/).
+The repository and ZIP keep [SKILL.md](skills/SKILL.md), the CLI, references and assets directly under `skills/`. After extracting the ZIP, run `node skills/scripts/ci-replay.mjs init --global` for your account, or run the script by absolute path from the target project without `--global`.
+
+For manual copying, place the **contents** of `skills/` in `~/.agents/skills/ci-replay/` or `.agents/skills/ci-replay/` in a trusted project. On Windows the user folder is `%USERPROFILE%\.agents\skills\ci-replay`. Check that `SKILL.md` sits directly in that folder. Restart Codex if discovery needs a refresh. See [Codex skills](https://developers.openai.com/codex/skills/).
 
 Alternatively, ask Codex to install from the repository.
 
 ```text
-Use $skill-installer to install https://github.com/Parth-Jadhav-2004/ci-replay/tree/main/ci-replay
+Use $skill-installer to install the skills folder from Parth-Jadhav-2004/ci-replay under the name ci-replay.
 ```
 
 Try these prompts in Codex.
@@ -84,7 +97,7 @@ For an offline installation, download the CLI tarball from [GitHub Releases](htt
 
 ## Audit your repository
 
-Run at the Git root with an existing GitHub CLI login or a read-only GitHub.com token in `GH_TOKEN` or `GITHUB_TOKEN`. Use Actions and Pull requests read access, plus Contents read for the commit fallback. The default target is the current origin over 30 days. Prefer a narrow window on busy repositories.
+Run at the Git root. CI Replay uses `GH_TOKEN`, `GITHUB_TOKEN` or an existing GitHub CLI login, then tries anonymous public reads if none is available. Private repositories need Actions and Pull requests read access, plus Contents read for the commit fallback. The default target is the current origin over 30 days. Prefer a narrow window on busy repositories.
 
 ```sh
 ci-replay audit
@@ -93,9 +106,9 @@ ci-replay replay --input ../runs.json --pr 42
 ci-replay optimize --plan --input ../runs.json --json
 ```
 
-All commands support `--json`. Audit, replay and optimize read metadata without checking out historical code, retrieving logs or starting workflows. The report flags missing data and keeps unlinked runs in repository totals. GitHub does not always prove the opening push. The live first-push metric uses an opening-run timing proxy. See [data sources and limitations](ci-replay/references/github-actions.md).
+All commands support `--json`. Audit, replay and optimize read metadata without checking out historical code, retrieving logs or starting workflows. The report flags missing data and keeps unlinked runs in repository totals. GitHub does not always prove the opening push. The live first-push metric uses an opening-run timing proxy. See [data sources and limitations](skills/references/github-actions.md).
 
-Use `--export` for a reusable [metadata input](ci-replay/assets/input.schema.json) and `--save` for a smaller comparison summary. Keep both outside the repository. Use synthetic fixtures for public examples. No telemetry or upload is performed.
+Use `--export` for a reusable [metadata input](skills/assets/input.schema.json) and `--save` for a smaller comparison summary. Keep both outside the repository. Use synthetic fixtures for public examples. No telemetry or upload is performed.
 
 ## Try one local check
 
@@ -119,10 +132,10 @@ Confirm the exact workflow, job name, working directory and package script first
 3. Run `ci-replay preflight`. Add `--record` to keep timing and outcome history for the trial. A docs-only change should match nothing.
 4. After the next full week, run `ci-replay audit --days 7 --save ../after.json`, then `ci-replay compare --baseline ../before.json --current ../after.json`. Review sample sizes, coverage and local overhead. Extend small trials.
 
-Checks run as your OS user. Review changes to scripts and dependencies even with a saved approval. A clean environment cannot isolate untrusted code. See [preflight and recovery](ci-replay/references/preflight.md) and the [configuration schema](ci-replay/assets/config.schema.json).
+Checks run as your OS user. Review changes to scripts and dependencies even with a saved approval. A clean environment cannot isolate untrusted code. See [preflight and recovery](skills/references/preflight.md) and the [configuration schema](skills/assets/config.schema.json).
 
 To undo the trial, run `ci-replay preflight --revoke web-typecheck` and remove only the rule and any instruction you added. Hosted checks stay in place.
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for builds, tests and a disposable end-to-end exercise. Released under the [MIT license](LICENSE). The bundled CLI includes [Zod](ci-replay/scripts/ZOD-LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for builds, tests and a disposable end-to-end exercise. Released under the [MIT license](LICENSE). The bundled CLI includes [Zod](skills/scripts/ZOD-LICENSE).

@@ -42,6 +42,50 @@ const job = {
 };
 const scan = (get) =>
   collect("org/repo", 1, undefined, get, Date.parse("2026-01-02T00:00:00Z"));
+
+test("public metadata works without a GitHub session or an interactive login", async (t) => {
+  const previous = process.env;
+  process.env = { ...previous, PATH: "", GH_TOKEN: "", GITHUB_TOKEN: "" };
+  t.after(() => {
+    process.env = previous;
+  });
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push({ url, headers: options.headers });
+    return Response.json(
+      requests.length === 1
+        ? { id: 123 }
+        : { total_count: 0, workflow_runs: [] },
+    );
+  });
+  const result = await scan();
+  assert.equal(result.repoId, 123);
+  assert.deepEqual(result.gaps, []);
+  assert.equal(requests.length, 2);
+  assert.ok(
+    requests.every((r) => !new Headers(r.headers).has("Authorization")),
+  );
+});
+
+test("an existing GitHub credential is preferred and access errors stay explicit", async (t) => {
+  const previous = process.env;
+  process.env = { ...previous, GH_TOKEN: "fake-test-session" };
+  t.after(() => {
+    process.env = previous;
+  });
+  const remote = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 404 }),
+  );
+  await assert.rejects(scan(), /HTTP 404.*read access.*--input/);
+  assert.equal(remote.mock.callCount(), 1);
+  assert.equal(
+    remote.mock.calls[0].arguments[1].headers.Authorization,
+    "Bearer fake-test-session",
+  );
+});
+
 test("split capped ranges, paginate attempts, reconcile merge heads and fork associations", async () => {
   let pages = 0;
   const paths = [];
