@@ -45,10 +45,25 @@ export function settings(): Config {
 }
 export function samples(): Sample[] {
   if (!existsSync(history)) return [];
-  return readFileSync(history, "utf8")
+  const result: Sample[] = [];
+  for (const [index, line] of readFileSync(history, "utf8")
     .split("\n")
-    .filter(Boolean)
-    .map((line) => parse(sample, readJSON(line), "history"));
+    .entries()) {
+    if (!line) continue;
+    try {
+      result.push(parse(sample, readJSON(line), "history"));
+    } catch (error) {
+      throw new Error(
+        "Invalid local history at " +
+          history +
+          " line " +
+          (index + 1) +
+          ": " +
+          (error instanceof Error ? error.message : "Invalid entry"),
+      );
+    }
+  }
+  return result;
 }
 function git(...args: string[]) {
   try {
@@ -58,7 +73,13 @@ function git(...args: string[]) {
       maxBuffer: 32 * 1024 * 1024,
       timeout: 15000,
     });
-  } catch {
+  } catch (error) {
+    if (
+      args[0] === "config" &&
+      args[1] === "--get" &&
+      (error as { status?: number }).status === 1
+    )
+      return "";
     throw new Error(
       "Cannot determine Git changes. Check the repository and fetch the base commit if the clone is shallow.",
     );
@@ -86,9 +107,22 @@ function changed(base?: string) {
     );
   for (const path of [...diff(), ...diff("--cached")]) paths.add(path);
   if (!base) {
+    const branch = git("branch", "--show-current").trim();
+    const tracked =
+      branch && git("config", "--get", "branch." + branch + ".merge");
     try {
-      base = git("rev-parse", "--verify", "@{upstream}").trim();
-    } catch {}
+      base = git(
+        "rev-parse",
+        "--verify",
+        "--end-of-options",
+        (tracked ? "@{upstream}" : "refs/remotes/origin/HEAD") + "^{commit}",
+      ).trim();
+    } catch {
+      if (tracked)
+        throw new Error(
+          "Cannot resolve the configured upstream. Fetch it or specify --base.",
+        );
+    }
   }
   if (base) {
     const ref = git(
@@ -298,11 +332,13 @@ export async function preflight(
   },
 ) {
   // Git and Node can spell the same Windows path with long and short names.
-  if (
-    git("rev-parse", "--show-prefix").trim() ||
-    git("rev-parse", "--is-inside-work-tree").trim() !== "true"
-  )
-    throw new Error("Run preflight at the repository root.");
+  let atRoot = false;
+  try {
+    atRoot =
+      !git("rev-parse", "--show-prefix").trim() &&
+      git("rev-parse", "--is-inside-work-tree").trim() === "true";
+  } catch {}
+  if (!atRoot) throw new Error("Run preflight at the repository root.");
   if (state.startsWith(root + sep))
     throw new Error("Approval storage must be outside the checkout.");
   if (options.revoke) {
@@ -363,9 +399,17 @@ export async function preflight(
     root,
     base,
     checks,
-    message: checks.length
-      ? "Review the resolved command and script before approval."
-      : "No matching checks.",
+    message: !checks.length
+      ? "No matching checks."
+      : options["dry-run"]
+        ? "Review the resolved command and script before approval."
+        : options.approve
+          ? "Approval saved for the matching fingerprint."
+          : checks.some((c) => c.status === "needs approval")
+            ? "Some matching checks need approval before execution."
+            : checks.every((c) => c.status === "passed")
+              ? "Approved checks passed."
+              : "Some approved checks failed or could not complete.",
     ok:
       !!options["dry-run"] ||
       !!options.approve ||

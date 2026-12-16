@@ -23,6 +23,8 @@ const previous = new Set([
   // v1.2.0 and v1.2.1
   "7978224c581ce433169f07cc75b69c6cda841974cd9e8a70764ebaf0e0f63af0",
   "4bfb2dc8d01d4b92bd673c74ead08f56c4fb494b8d01dc7498549f781b0f010e",
+  // v1.3.0
+  "073097868d33d29f3062eb3ff737dd7074eabc17b1a05c050876355a6fd8b076",
 ]);
 
 const files = [

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add `--brief` to `audit` and `optimize` for smaller agent reports, and use it in the default skill workflow.
+- Collect GitHub Actions metadata with bounded concurrency, cached PR and commit lookups, fail-fast `--pr` validation and deterministic gaps and pull request ordering. Accept a single GitHub remote when `origin` is absent.
+- Improve preflight root and local-history errors, fall back to `origin/HEAD` for committed changes and clarify preflight result messages.
+- Recognize v1.3.0 installations in `init --update`, cache npm dependencies in CI and detect untracked distribution files during bundle verification.
+
 ## [1.3.0](https://github.com/Parth-Jadhav-2004/ci-replay/compare/v1.2.1...v1.3.0)
 
 - Detect Codex, Claude Code and Cursor from project markers. Use `--agent all` to install all three.

@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { build } from "esbuild";
 const bundle = await build({
   entryPoints: ["src/github.ts"],
@@ -8,7 +12,7 @@ const bundle = await build({
   format: "esm",
   write: false,
 });
-const { collect } = await import(
+const { collect, currentRepo } = await import(
   "data:text/javascript;base64," +
     Buffer.from(bundle.outputFiles[0].text).toString("base64")
 );
@@ -138,4 +142,86 @@ test("duplicate pages and rate limits preserve usable first attempt", async () =
   assert.equal(s.runs[0].jobs.length, 1);
   assert.match(s.gaps.join(" "), /duplicate/);
   assert.match(s.gaps.join(" "), /rate limit/);
+});
+test("rate limits stop pending retries and only label the fatal gap", async (t) => {
+  const previous = process.env;
+  process.env = { ...previous, GH_TOKEN: "fake-test-session" };
+  t.after(() => {
+    process.env = previous;
+  });
+  let transientRequests = 0;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.endsWith("/org/repo")) return Response.json({ id: 123 });
+    if (url.includes("/actions/runs?"))
+      return Response.json({
+        total_count: 3,
+        workflow_runs: [2, 3, 4].map((id) => ({
+          ...run,
+          id,
+          event: "push",
+          pull_requests: [],
+          run_attempt: 1,
+        })),
+      });
+    if (url.includes("/runs/2/")) {
+      transientRequests++;
+      return new Response(null, { status: 503 });
+    }
+    if (url.includes("/runs/3/")) return new Response(null, { status: 429 });
+    await new Promise((resolve) => setImmediate(resolve));
+    return new Response(null, { status: 404 });
+  });
+  const result = await scan();
+  assert.equal(transientRequests, 1);
+  assert.deepEqual(result.gaps, [
+    "Jobs 3/1 - GitHub rate limit or access denied (HTTP 429). Collection stopped.",
+    "Jobs 4/1 - GitHub HTTP 404",
+  ]);
+});
+test("replay fails fast when the requested PR cannot be read", async () => {
+  const paths = [];
+  await assert.rejects(
+    collect(
+      "org/repo",
+      1,
+      99,
+      async (path) => {
+        paths.push(path);
+        if (!path) return { id: 123 };
+        if (path === "/pulls/99") throw new Error("GitHub HTTP 404");
+        throw new Error("Unexpected request " + path);
+      },
+      Date.parse("2026-01-02T00:00:00Z"),
+    ),
+    /PR 99.*404.*read access/,
+  );
+  assert.deepEqual(paths, ["", "/pulls/99"]);
+});
+test("currentRepo uses a single GitHub remote when origin is absent", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ci-replay-remote-"));
+  const previous = process.cwd();
+  t.after(() => {
+    process.chdir(previous);
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+  git("init");
+  process.chdir(dir);
+  assert.throws(() => currentRepo(), /Specify --repo/);
+  git("remote", "add", "upstream", "git@github.com:Owner/Repo.git");
+  assert.equal(currentRepo(), "Owner/Repo");
+  git("remote", "add", "other", "https://github.com/owner/other/");
+  assert.throws(() => currentRepo(), /Specify --repo/);
+  git("remote", "remove", "other");
+  git(
+    "remote",
+    "set-url",
+    "upstream",
+    "https://user:secret@github.com/owner/repo.git",
+  );
+  assert.throws(
+    () => currentRepo(),
+    (error) => !String(error.message).includes("secret"),
+  );
 });

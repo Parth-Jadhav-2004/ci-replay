@@ -14,15 +14,15 @@ description: Audit GitHub Actions history, replay failed PR checks and reruns, m
 3. For the default invocation, execute the following command with the actual skill directory substituted. Use the same prefix for all modes.
 
 ```sh
-node "<skill-directory>/scripts/ci-replay.mjs" audit --days 30 --json
+node "<skill-directory>/scripts/ci-replay.mjs" audit --days 30 --json --brief
 ```
 
-4. Read the result, inspect relevant local files when useful, and deliver the finding. One audit already contains the timeline, ranked findings and next action. Reuse it instead of collecting the same window again. Never turn the task into a list of commands for the user to run.
+4. Read the result, inspect relevant local files when useful, and deliver the finding. The brief report keeps non-successful and setup-failure jobs in the timeline, omits successful job details and caps findings at five. One audit already contains coverage, ranked findings and next action. Reuse it instead of collecting the same window again. Omit `--brief` or replay a representative PR only when a finding needs job-level detail. Never turn the task into a list of commands for the user to run.
 5. If a step is blocked, complete the safe parts, state exactly what could not be established and finish without a follow-up question. The default audit changes no files and executes no project code.
 
 ## Route a specific request
 
-Each row gives arguments after the bundled script path. Add `--json` for structured results. Audit, replay and optimize accept either `--repo owner/repo --days N` or `--input file.json`. An export already defines its repository and time period.
+Each row gives arguments after the bundled script path. Add `--json` for structured results; add `--brief` to audit or optimize to omit successful job details and cap findings at five. Audit, replay and optimize accept either `--repo owner/repo --days N` or `--input file.json`. An export already defines its repository and time period.
 
 | Intent | Arguments | What to deliver |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Start with the highest-ranked finding marked `review`. The default threshold is 
 
 ## Run approved checks without a dialogue
 
-Read [preflight](references/preflight.md) before local execution. Use a trusted checkout. Preview matching changes first and preserve any requested `--base` across commands.
+Read [preflight](references/preflight.md) before local execution. Use a trusted checkout. Preview matching changes first and preserve any requested `--base` across commands. Without `--base`, the CLI compares against the upstream merge base, falling back to `origin/HEAD` when no upstream is set.
 
 - If the request is preview-only, stop after the dry run. If no rules match, explain the scope and finish. Missing configuration never grants permission to run guessed scripts.
 - When preflight execution is requested or already authorized by project instructions, run `preflight --json` for approved matches. The CLI skips unapproved or changed commands. Report each skipped check and why. Do not pause to solicit approval, auto-approve a fingerprint or run a blocked command another way.

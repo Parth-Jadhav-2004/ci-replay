@@ -108,6 +108,32 @@ test("privacy, setup failures, incomplete exports, schema errors and empty histo
   write(file("in"), x);
   assert.equal(run(["audit", "--input", "in"]).metrics.runnerMinutes, 0);
 });
+test("brief output keeps failed jobs and caps findings without changing metrics", (t) => {
+  const { run } = workspace(t);
+  const full = run(["audit", "--input", multi]);
+  const brief = run(["audit", "--input", multi, "--brief"]);
+  assert.equal(brief.metrics.runnerMinutes, full.metrics.runnerMinutes);
+  assert.deepEqual(brief.metrics, full.metrics);
+  assert.equal(brief.timeline.length, full.timeline.length);
+  assert.ok(brief.findings.length <= 5);
+  assert.deepEqual(brief.findings, full.findings.slice(0, 5));
+  assert.ok(
+    brief.timeline.every((p) =>
+      p.attempts.every((a) =>
+        a.jobs.every((j) => j.conclusion !== "success" || j.setupFailure),
+      ),
+    ),
+  );
+  assert.ok(brief.timeline.some((p) => p.attempts.some((a) => a.jobs.length)));
+  assert.ok(
+    full.timeline.some((p) =>
+      p.attempts.some((a) =>
+        a.jobs.some((j) => j.conclusion === "success" && !j.setupFailure),
+      ),
+    ),
+  );
+  run(["replay", "--pr", "42", "--input", demo, "--brief"], 2);
+});
 test("compare disclosed samples and avoid conclusions from small or overlapping groups", (t) => {
   const { run, file } = workspace(t);
   run(["audit", "--input", multi, "--save", "a"]);

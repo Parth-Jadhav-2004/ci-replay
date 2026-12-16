@@ -1,9 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  realpathSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cli, workspace, load, write } from "./helpers.mjs";
+import { cli, demo, workspace, load, write } from "./helpers.mjs";
 
 function repo(t) {
   const w = workspace(t),
@@ -60,6 +67,47 @@ test("preflight still refuses a nested working directory", (t) => {
       }),
     /repository root/,
   );
+});
+test("preflight refuses a directory outside Git with a clear message", (t) => {
+  const { run } = workspace(t);
+  assert.match(run(["preflight", "--dry-run"], 2).error, /repository root/);
+});
+test("invalid local history names the file and line", (t) => {
+  const { dir, run } = workspace(t);
+  const state = join(
+    dir + "-home",
+    ".ci-replay-state",
+    createHash("sha256").update(realpathSync.native(dir)).digest("hex"),
+  );
+  mkdirSync(state, { recursive: true });
+  writeFileSync(join(state, "history.jsonl"), "{}\n");
+  assert.match(
+    run(["audit", "--input", demo], 2).error,
+    /history\.jsonl line 1/,
+  );
+});
+test("preflight falls back to origin/HEAD when a branch has no upstream", (t) => {
+  const { file, pre, git } = repo(t);
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  writeFileSync(file("src/app.ts"), "const value: string = 1;");
+  git("add", "src/app.ts");
+  git("commit", "-m", "committed change");
+  const preview = pre(["--dry-run"]);
+  assert.equal(preview.checks.length, 1);
+  assert.match(preview.base, /^[a-f0-9]{40}$/);
+});
+test("a pruned upstream requires an explicit base even with origin/HEAD", (t) => {
+  const { pre, git } = repo(t);
+  git("remote", "add", "origin", ".");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  git("update-ref", "refs/remotes/origin/topic", "HEAD");
+  git("branch", "--set-upstream-to=origin/topic");
+  assert.match(pre(["--dry-run"]).base, /^[a-f0-9]{40}$/);
+  git("update-ref", "-d", "refs/remotes/origin/topic");
+  assert.match(pre(["--dry-run"], 2).error, /configured upstream.*--base/);
+  assert.equal(pre(["--dry-run", "--base", "origin/main"]).base, "origin/main");
 });
 test("review, approve, catch seeded error, repair, measure and revoke", (t) => {
   const { file, pre, git, run } = repo(t);

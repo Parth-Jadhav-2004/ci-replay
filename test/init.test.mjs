@@ -127,29 +127,36 @@ test("a conflicting destination blocks all writes, including --update", (t) => {
   assert.ok(!existsSync(file(".claude")));
 });
 
-test("update recognizes a real v1.2.1 tree, refuses extra files and preserves edits", (t) => {
-  const { run, file } = workspace(t);
+function installRelease(t, file, tag, path) {
+  const tree = tag + ":" + path;
   let paths;
   try {
-    paths = execFileSync(
-      "git",
-      ["ls-tree", "-r", "--name-only", "v1.2.1:skills"],
-      { stdio: "pipe", encoding: "utf8" },
-    )
+    paths = execFileSync("git", ["ls-tree", "-r", "--name-only", tree], {
+      stdio: "pipe",
+      encoding: "utf8",
+    })
       .trim()
       .split("\n");
   } catch (error) {
     if (process.env.GITHUB_ACTIONS) throw error;
-    return t.skip("Requires Git tag v1.2.1");
+    return t.skip("Requires Git tag " + tag);
   }
   const target = file(".agents/skills/ci-replay");
   for (const name of paths) {
     mkdirSync(join(target, name, ".."), { recursive: true });
     writeFileSync(
       join(target, name),
-      execFileSync("git", ["show", "v1.2.1:skills/" + name]),
+      execFileSync("git", ["show", tree + "/" + name], {
+        maxBuffer: 16 * 1024 * 1024,
+      }),
     );
   }
+  return target;
+}
+test("update recognizes a real v1.2.1 tree, refuses extra files and preserves edits", (t) => {
+  const { run, file } = workspace(t);
+  const target = installRelease(t, file, "v1.2.1", "skills");
+  if (!target) return;
   const skill = join(target, "SKILL.md");
   const original = readFileSync(skill);
   assert.match(run(["init"], 2).error, /--update/);
@@ -170,4 +177,16 @@ test("update recognizes a real v1.2.1 tree, refuses extra files and preserves ed
   );
   assert.equal(run(["init"]).status, "already installed");
   assert.deepEqual(readdirSync(file(".agents/skills")), ["ci-replay"]);
+});
+test("update recognizes a real v1.3.0 tree", (t) => {
+  const { run, file } = workspace(t);
+  const target = installRelease(t, file, "v1.3.0", "skills/ci-replay");
+  if (!target) return;
+  assert.match(run(["init"], 2).error, /--update/);
+  assert.equal(run(["init", "--update", "--dry-run"]).status, "would update");
+  assert.equal(run(["init", "--update"]).status, "updated");
+  assert.deepEqual(
+    readFileSync(join(target, "SKILL.md")),
+    readFileSync("skills/ci-replay/SKILL.md"),
+  );
 });

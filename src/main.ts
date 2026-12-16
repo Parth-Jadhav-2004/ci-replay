@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { analyze } from "./analyze.js";
+import { analyze, type Report } from "./analyze.js";
 import { collect, currentRepo } from "./github.js";
 import { init, initText } from "./init.js";
 import { preflight, samples, settings } from "./preflight.js";
@@ -17,9 +17,9 @@ const usage = `CI Replay
   init      [--agent codex|claude-code|cursor|all] [--global] [--update] [--dry-run]
             Detect agents in the target directory, defaulting to Codex.
             --update replaces only recognized, unmodified earlier releases.
-  audit     [--input export.json | --repo owner/repo] [--days 30] [--save summary.json] [--export runs.json]
+  audit     [--input export.json | --repo owner/repo] [--days 30] [--brief] [--save summary.json] [--export runs.json]
   replay    --pr NUMBER [same sources as audit]
-  optimize  --plan [same sources as audit]
+  optimize  --plan [same sources as audit] [--brief]
   preflight [--base REF] [--dry-run | --approve FINGERPRINT | --revoke ID | --record]
   compare   --baseline before.json --current after.json
 Add --json to any command. Live reads use GitHub.com credentials. Run at the repository root.`;
@@ -36,6 +36,21 @@ function integer(value: string | undefined, name: string) {
     throw new Error("Expected a positive --" + name + ".");
   return +value;
 }
+function brief(report: Report): Report {
+  return {
+    ...report,
+    findings: report.findings.slice(0, 5),
+    timeline: report.timeline.map((push) => ({
+      ...push,
+      attempts: push.attempts.map((attempt) => ({
+        ...attempt,
+        jobs: attempt.jobs.filter(
+          (job) => job.conclusion !== "success" || job.setupFailure,
+        ),
+      })),
+    })),
+  };
+}
 async function main() {
   const [mode, ...args] = process.argv.slice(2);
   if (!mode || mode === "--help" || args.includes("--help"))
@@ -51,6 +66,7 @@ async function main() {
       pr: string,
       input: string,
       json: flag,
+      brief: flag,
       plan: flag,
       "dry-run": flag,
       record: flag,
@@ -65,9 +81,9 @@ async function main() {
   });
   const allowed: Record<string, string[]> = {
     init: ["agent", "global", "update", "dry-run"],
-    audit: [],
+    audit: ["brief"],
     replay: ["pr"],
-    optimize: ["plan"],
+    optimize: ["plan", "brief"],
     preflight: ["base", "dry-run", "approve", "revoke", "record"],
     compare: ["baseline", "current"],
   };
@@ -121,7 +137,7 @@ async function main() {
     });
   if (v.export) save(v.export, data);
   if (v.save) save(v.save, baseline(report));
-  print(report, markdown);
+  print(v.brief ? brief(report) : report, markdown);
 }
 main().catch((e) => {
   const message = e instanceof Error ? e.message : "Unexpected error";

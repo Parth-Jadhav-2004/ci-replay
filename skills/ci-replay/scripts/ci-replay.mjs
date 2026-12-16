@@ -237,7 +237,7 @@ function analyze(scan, settings2, samples2 = [], pr) {
       pushes: pushes.length,
       runnerMinutes: round(pushes.reduce((n, p) => n + p.seconds, 0) / 60)
     };
-  });
+  }).sort((a, b) => b.pushes - a.pushes || b.runnerMinutes - a.runnerMinutes);
   return {
     version: 1,
     repo: scan.repo,
@@ -20085,21 +20085,41 @@ function readJSON(raw) {
 }
 
 // src/github.ts
-function currentRepo() {
-  let remote = "";
+function githubRepo(remote) {
+  return remote.trim().match(
+    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(?::\d+)?\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i
+  )?.[1];
+}
+function remoteUrl(name) {
   try {
-    remote = execFileSync("git", ["remote", "get-url", "origin"], {
+    return execFileSync("git", ["remote", "get-url", name], {
       encoding: "utf8",
       stdio: "pipe"
     }).trim();
   } catch {
+    return "";
   }
-  const match = remote.match(
-    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?$/i
-  );
-  if (!match)
+}
+function currentRepo() {
+  const fromOrigin = githubRepo(remoteUrl("origin"));
+  if (fromOrigin) return fromOrigin;
+  let remotes = [];
+  try {
+    remotes = execFileSync("git", ["remote"], {
+      encoding: "utf8",
+      stdio: "pipe"
+    }).split(/\r?\n/).filter(Boolean);
+  } catch {
+  }
+  if (remotes.includes("origin"))
     throw new Error("Specify --repo owner/repo or --input export.json.");
-  return match[1];
+  const found = /* @__PURE__ */ new Map();
+  for (const remote of remotes) {
+    const repo = githubRepo(remoteUrl(remote));
+    if (repo) found.set(repo.toLowerCase(), repo);
+  }
+  if (found.size === 1) return [...found.values()][0];
+  throw new Error("Specify --repo owner/repo or --input export.json.");
 }
 function token() {
   const env = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
@@ -20115,16 +20135,18 @@ function token() {
     return void 0;
   }
 }
-function client(repo) {
+function client(repo, stopped) {
   const auth = token();
   return async (path) => {
     for (let retry = 0; ; retry++) {
+      if (stopped()) return null;
       let res;
       try {
         res = await fetch("https://api.github.com/repos/" + repo + path, {
           headers: {
             ...auth ? { Authorization: "Bearer " + auth } : {},
-            Accept: "application/vnd.github+json"
+            Accept: "application/vnd.github+json",
+            "User-Agent": "ci-replay"
           },
           redirect: "error",
           signal: AbortSignal.timeout(2e4)
@@ -20143,28 +20165,69 @@ function client(repo) {
   };
 }
 var iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
+async function mapLimit(items, limit, run2) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    for (; ; ) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await run2(items[index]);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => worker())
+  );
+  return results;
+}
 async function collect(name, days, pr, get, now = Date.now()) {
   const repo = parse3(repoName, name, "repository");
-  const request = get ?? client(repo);
+  if (pr !== void 0 && (!Number.isSafeInteger(pr) || pr < 1))
+    throw new Error("Expected a positive --pr.");
+  let halted = false;
+  const request = get ?? client(repo, () => halted);
   const until = Math.floor(now / 1e3) * 1e3, since = until - days * 864e5;
   const gaps = /* @__PURE__ */ new Set();
-  let halted = false;
   async function read2(path, label) {
     if (halted) return null;
     try {
       return await request(path);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Request failed";
-      if (/rate limit|401|Network error/.test(msg)) halted = true;
-      gaps.add(label + " - " + msg + (halted ? ". Collection stopped." : ""));
+      const fatal = /rate limit|401|Network error/.test(msg);
+      if (fatal) halted = true;
+      gaps.add(label + " - " + msg + (fatal ? ". Collection stopped." : ""));
       return null;
     }
   }
   const meta3 = await read2("", "Repository");
   if (!meta3)
     throw new Error(
-      [...gaps].join(" ") + ". Verify the repository and existing GitHub read access or use --input export.json offline."
+      [...gaps].sort().join(" ") + ". Verify the repository and existing GitHub read access or use --input export.json offline."
     );
+  const pulls = /* @__PURE__ */ new Map();
+  function cachedRead(cache, key2, path, label) {
+    let pending = cache.get(key2);
+    if (!pending) {
+      pending = read2(path, label);
+      cache.set(key2, pending);
+    }
+    return pending;
+  }
+  function detail(n) {
+    return cachedRead(pulls, n, "/pulls/" + n, "PR " + n);
+  }
+  let targetCreatedAt = NaN;
+  if (pr) {
+    const target = await detail(pr);
+    if (!target) {
+      const reason = [...gaps].sort().join(" ");
+      throw new Error(
+        (reason ? reason + ". " : "") + "Verify the pull request and existing GitHub read access or use --input export.json offline."
+      );
+    }
+    targetCreatedAt = Date.parse(target.created_at);
+  }
   const raw = /* @__PURE__ */ new Map();
   async function window(start, end) {
     const range = iso(start) + ".." + iso(end);
@@ -20195,25 +20258,23 @@ async function collect(name, days, pr, get, now = Date.now()) {
     }
   }
   await window(since, until - 1e3);
-  const pulls = /* @__PURE__ */ new Map();
-  const runs = [];
+  const commits = /* @__PURE__ */ new Map();
+  function commitPulls(sha2) {
+    return cachedRead(
+      commits,
+      sha2,
+      "/commits/" + sha2 + "/pulls?per_page=100",
+      "Commit " + sha2
+    );
+  }
   const ordered = [...raw.values()].sort(
     (a, b) => a.created_at.localeCompare(b.created_at)
   );
-  async function detail(n) {
-    if (!pulls.has(n))
-      pulls.set(n, await read2("/pulls/" + n, "PR " + n));
-    return pulls.get(n);
-  }
-  if (pr) await detail(pr);
-  for (const r of ordered) {
-    if (halted) break;
+  async function processRun(r) {
+    if (halted) return [];
     let refs = r.pull_requests ?? [];
-    if (!refs.length && r.event === "pull_request" && /^[a-f0-9]{40,64}$/.test(r.head_sha)) {
-      const candidates = await read2(
-        "/commits/" + r.head_sha + "/pulls?per_page=100",
-        "Commit for run " + r.id
-      );
+    if (!refs.length && r.event === "pull_request" && /^[a-f0-9]{40,64}$/.test(r.head_sha) && !(Date.parse(r.created_at) < targetCreatedAt)) {
+      const candidates = await commitPulls(r.head_sha);
       refs = candidates?.length === 1 && candidates[0].head.sha === r.head_sha ? candidates : [];
     }
     const ref = refs.length === 1 ? refs[0] : null;
@@ -20226,11 +20287,12 @@ async function collect(name, days, pr, get, now = Date.now()) {
         headSha = head;
       }
     }
-    if (pr && number4 !== pr) continue;
+    if (pr && number4 !== pr) return [];
     if (!r.run_attempt) {
       gaps.add("Missing attempt for run " + r.id);
-      continue;
+      return [];
     }
+    const result = [];
     for (let a = 1; a <= r.run_attempt && !halted; a++) {
       const jobs = /* @__PURE__ */ new Map();
       for (let page = 1; !halted; page++) {
@@ -20246,7 +20308,7 @@ async function collect(name, days, pr, get, now = Date.now()) {
           break;
         }
       }
-      runs.push({
+      result.push({
         id: r.id,
         workflowId: r.workflow_id,
         workflow: r.path.split("@")[0],
@@ -20272,9 +20334,16 @@ async function collect(name, days, pr, get, now = Date.now()) {
         }))
       });
     }
+    return result;
   }
+  const runs = (await mapLimit(ordered, 4, processRun)).flat();
+  const resolvedPulls = await Promise.all(
+    [...pulls.entries()].map(
+      async ([number4, pending]) => [number4, await pending]
+    )
+  );
   const summaries = [];
-  for (const [number4, p] of pulls) {
+  for (const [number4, p] of resolvedPulls) {
     if (!p) continue;
     const linked = runs.filter((r) => r.pr === number4);
     const elapsed = Date.parse(linked[0]?.createdAt) - Date.parse(p.created_at);
@@ -20287,6 +20356,7 @@ async function collect(name, days, pr, get, now = Date.now()) {
       complete: firstKnown && linked.some((r) => r.headSha === p.head.sha)
     });
   }
+  summaries.sort((a, b) => a.number - b.number);
   return parse3(
     input2,
     {
@@ -20297,7 +20367,7 @@ async function collect(name, days, pr, get, now = Date.now()) {
       until: iso(until),
       runs,
       pulls: summaries,
-      gaps: [...gaps]
+      gaps: [...gaps].sort()
     },
     "GitHub metadata"
   );
@@ -20358,7 +20428,9 @@ var previous = /* @__PURE__ */ new Set([
   "be3eb458c0d949be9656e74f4630aa1f864838da54dcfce11c099cbc54a7d180",
   // v1.2.0 and v1.2.1
   "7978224c581ce433169f07cc75b69c6cda841974cd9e8a70764ebaf0e0f63af0",
-  "4bfb2dc8d01d4b92bd673c74ead08f56c4fb494b8d01dc7498549f781b0f010e"
+  "4bfb2dc8d01d4b92bd673c74ead08f56c4fb494b8d01dc7498549f781b0f010e",
+  // v1.3.0
+  "073097868d33d29f3062eb3ff737dd7074eabc17b1a05c050876355a6fd8b076"
 ]);
 var files = [
   "LICENSE",
@@ -20528,7 +20600,18 @@ function settings() {
 }
 function samples() {
   if (!existsSync(history)) return [];
-  return readFileSync3(history, "utf8").split("\n").filter(Boolean).map((line) => parse3(sample, readJSON(line), "history"));
+  const result = [];
+  for (const [index, line] of readFileSync3(history, "utf8").split("\n").entries()) {
+    if (!line) continue;
+    try {
+      result.push(parse3(sample, readJSON(line), "history"));
+    } catch (error62) {
+      throw new Error(
+        "Invalid local history at " + history + " line " + (index + 1) + ": " + (error62 instanceof Error ? error62.message : "Invalid entry")
+      );
+    }
+  }
+  return result;
 }
 function git(...args) {
   try {
@@ -20538,7 +20621,9 @@ function git(...args) {
       maxBuffer: 32 * 1024 * 1024,
       timeout: 15e3
     });
-  } catch {
+  } catch (error62) {
+    if (args[0] === "config" && args[1] === "--get" && error62.status === 1)
+      return "";
     throw new Error(
       "Cannot determine Git changes. Check the repository and fetch the base commit if the clone is shallow."
     );
@@ -20563,9 +20648,20 @@ function changed(base) {
   );
   for (const path of [...diff(), ...diff("--cached")]) paths.add(path);
   if (!base) {
+    const branch = git("branch", "--show-current").trim();
+    const tracked = branch && git("config", "--get", "branch." + branch + ".merge");
     try {
-      base = git("rev-parse", "--verify", "@{upstream}").trim();
+      base = git(
+        "rev-parse",
+        "--verify",
+        "--end-of-options",
+        (tracked ? "@{upstream}" : "refs/remotes/origin/HEAD") + "^{commit}"
+      ).trim();
     } catch {
+      if (tracked)
+        throw new Error(
+          "Cannot resolve the configured upstream. Fetch it or specify --base."
+        );
     }
   }
   if (base) {
@@ -20740,8 +20836,12 @@ function execute(cmd, seconds2) {
   });
 }
 async function preflight(cfg, options) {
-  if (git("rev-parse", "--show-prefix").trim() || git("rev-parse", "--is-inside-work-tree").trim() !== "true")
-    throw new Error("Run preflight at the repository root.");
+  let atRoot = false;
+  try {
+    atRoot = !git("rev-parse", "--show-prefix").trim() && git("rev-parse", "--is-inside-work-tree").trim() === "true";
+  } catch {
+  }
+  if (!atRoot) throw new Error("Run preflight at the repository root.");
   if (state.startsWith(root + sep))
     throw new Error("Approval storage must be outside the checkout.");
   if (options.revoke) {
@@ -20802,7 +20902,7 @@ async function preflight(cfg, options) {
     root,
     base,
     checks,
-    message: checks.length ? "Review the resolved command and script before approval." : "No matching checks.",
+    message: !checks.length ? "No matching checks." : options["dry-run"] ? "Review the resolved command and script before approval." : options.approve ? "Approval saved for the matching fingerprint." : checks.some((c) => c.status === "needs approval") ? "Some matching checks need approval before execution." : checks.every((c) => c.status === "passed") ? "Approved checks passed." : "Some approved checks failed or could not complete.",
     ok: !!options["dry-run"] || !!options.approve || checks.every((c) => c.status === "passed")
   };
 }
@@ -20910,6 +21010,7 @@ function markdown(r) {
     ...metrics(r),
     "Feedback medians (s): from push " + value(m.medianPushFeedbackSeconds) + ", from run creation " + value(m.medianRunFeedbackSeconds) + ".",
     "Review " + m.overlaps + " overlapping pushes and " + m.duplicateTriggers + " possible duplicate triggers.",
+    "Qualifies at " + r.thresholds.pushes + " qualifying pushes across " + r.thresholds.prs + " PRs.",
     ...m.firstFailures.map(
       (f) => "- " + safe(f.job) + " in " + safe(f.workflow) + " failed first on " + f.pushes + "/" + m.pushes + " pushes (" + f.runnerMinutes + " runner min across all jobs)."
     ),
@@ -20958,9 +21059,9 @@ var usage = `CI Replay
   init      [--agent codex|claude-code|cursor|all] [--global] [--update] [--dry-run]
             Detect agents in the target directory, defaulting to Codex.
             --update replaces only recognized, unmodified earlier releases.
-  audit     [--input export.json | --repo owner/repo] [--days 30] [--save summary.json] [--export runs.json]
+  audit     [--input export.json | --repo owner/repo] [--days 30] [--brief] [--save summary.json] [--export runs.json]
   replay    --pr NUMBER [same sources as audit]
-  optimize  --plan [same sources as audit]
+  optimize  --plan [same sources as audit] [--brief]
   preflight [--base REF] [--dry-run | --approve FINGERPRINT | --revoke ID | --record]
   compare   --baseline before.json --current after.json
 Add --json to any command. Live reads use GitHub.com credentials. Run at the repository root.`;
@@ -20971,6 +21072,21 @@ function integer2(value2, name) {
   if (!value2 || !/^\d+$/.test(value2) || !Number.isSafeInteger(+value2) || +value2 < 1)
     throw new Error("Expected a positive --" + name + ".");
   return +value2;
+}
+function brief(report) {
+  return {
+    ...report,
+    findings: report.findings.slice(0, 5),
+    timeline: report.timeline.map((push) => ({
+      ...push,
+      attempts: push.attempts.map((attempt) => ({
+        ...attempt,
+        jobs: attempt.jobs.filter(
+          (job2) => job2.conclusion !== "success" || job2.setupFailure
+        )
+      }))
+    }))
+  };
 }
 async function main() {
   const [mode, ...args] = process.argv.slice(2);
@@ -20987,6 +21103,7 @@ async function main() {
       pr: string4,
       input: string4,
       json: flag,
+      brief: flag,
       plan: flag,
       "dry-run": flag,
       record: flag,
@@ -21001,9 +21118,9 @@ async function main() {
   });
   const allowed = {
     init: ["agent", "global", "update", "dry-run"],
-    audit: [],
+    audit: ["brief"],
     replay: ["pr"],
-    optimize: ["plan"],
+    optimize: ["plan", "brief"],
     preflight: ["base", "dry-run", "approve", "revoke", "record"],
     compare: ["baseline", "current"]
   };
@@ -21050,7 +21167,7 @@ async function main() {
   });
   if (v.export) save(v.export, data);
   if (v.save) save(v.save, baseline(report));
-  print(report, markdown);
+  print(v.brief ? brief(report) : report, markdown);
 }
 main().catch((e) => {
   const message = e instanceof Error ? e.message : "Unexpected error";

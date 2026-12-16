@@ -22,10 +22,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.20.0"
+          cache: npm
       - name: Try the bundled demo before installing dependencies
         run: npm run demo
       - run: npm ci
       - run: npm run format:check
       - run: npm test
       - name: Check the published bundle and schemas
-        run: git diff --exit-code -- skills
+        run: |
+          git add --intent-to-add -- skills
+          git diff --exit-code -- skills

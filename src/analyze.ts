@@ -322,18 +322,20 @@ export function analyze(
         .filter((p) => p.firstFailure)
         .map((p) => JSON.stringify([p.firstFailure, p.firstWorkflow])),
     ),
-  ].map((pair) => {
-    const [job, workflow] = JSON.parse(pair) as [string, string];
-    const pushes = timeline.filter(
-      (p) => p.firstFailure === job && p.firstWorkflow === workflow,
-    );
-    return {
-      job,
-      workflow,
-      pushes: pushes.length,
-      runnerMinutes: round(pushes.reduce((n, p) => n + p.seconds, 0) / 60),
-    };
-  });
+  ]
+    .map((pair) => {
+      const [job, workflow] = JSON.parse(pair) as [string, string];
+      const pushes = timeline.filter(
+        (p) => p.firstFailure === job && p.firstWorkflow === workflow,
+      );
+      return {
+        job,
+        workflow,
+        pushes: pushes.length,
+        runnerMinutes: round(pushes.reduce((n, p) => n + p.seconds, 0) / 60),
+      };
+    })
+    .sort((a, b) => b.pushes - a.pushes || b.runnerMinutes - a.runnerMinutes);
   return {
     version: 1 as const,
     repo: scan.repo,

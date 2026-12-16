@@ -38,6 +38,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Verify the rebuilt distribution against the tag
-        run: git diff --exit-code HEAD -- skills
+        run: |
+          git add --intent-to-add -- skills
+          git diff --exit-code HEAD -- skills
       - name: Publish with GitHub OIDC and provenance
         run: npm publish --provenance --access public --ignore-scripts

@@ -2,20 +2,44 @@ import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { input, parse, repoName, type Scan, type Run } from "./schema.js";
 
-export function currentRepo() {
-  let remote = "";
+function githubRepo(remote: string) {
+  return remote
+    .trim()
+    .match(
+      /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(?::\d+)?\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i,
+    )?.[1];
+}
+function remoteUrl(name: string) {
   try {
-    remote = execFileSync("git", ["remote", "get-url", "origin"], {
+    return execFileSync("git", ["remote", "get-url", name], {
       encoding: "utf8",
       stdio: "pipe",
     }).trim();
+  } catch {
+    return "";
+  }
+}
+export function currentRepo() {
+  const fromOrigin = githubRepo(remoteUrl("origin"));
+  if (fromOrigin) return fromOrigin;
+  let remotes: string[] = [];
+  try {
+    remotes = execFileSync("git", ["remote"], {
+      encoding: "utf8",
+      stdio: "pipe",
+    })
+      .split(/\r?\n/)
+      .filter(Boolean);
   } catch {}
-  const match = remote.match(
-    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?$/i,
-  );
-  if (!match)
+  if (remotes.includes("origin"))
     throw new Error("Specify --repo owner/repo or --input export.json.");
-  return match[1];
+  const found = new Map<string, string>();
+  for (const remote of remotes) {
+    const repo = githubRepo(remoteUrl(remote));
+    if (repo) found.set(repo.toLowerCase(), repo);
+  }
+  if (found.size === 1) return [...found.values()][0];
+  throw new Error("Specify --repo owner/repo or --input export.json.");
 }
 function token(): string | undefined {
   const env = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
@@ -62,16 +86,18 @@ type RawPR = Ref & {
   head: { sha: string };
 };
 type Get = (path: string) => Promise<unknown>;
-function client(repo: string): Get {
+function client(repo: string, stopped: () => boolean): Get {
   const auth = token();
   return async (path) => {
     for (let retry = 0; ; retry++) {
+      if (stopped()) return null;
       let res: Response | undefined;
       try {
         res = await fetch("https://api.github.com/repos/" + repo + path, {
           headers: {
             ...(auth ? { Authorization: "Bearer " + auth } : {}),
             Accept: "application/vnd.github+json",
+            "User-Agent": "ci-replay",
           },
           redirect: "error",
           signal: AbortSignal.timeout(20000),
@@ -89,6 +115,25 @@ function client(repo: string): Get {
   };
 }
 const iso = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
+async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  run: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker() {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await run(items[index]);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => worker()),
+  );
+  return results;
+}
 export async function collect(
   name: string,
   days: number,
@@ -97,28 +142,60 @@ export async function collect(
   now = Date.now(),
 ): Promise<Scan> {
   const repo = parse(repoName, name, "repository");
-  const request = get ?? client(repo);
+  if (pr !== undefined && (!Number.isSafeInteger(pr) || pr < 1))
+    throw new Error("Expected a positive --pr.");
+  let halted = false;
+  const request = get ?? client(repo, () => halted);
   const until = Math.floor(now / 1000) * 1000,
     since = until - days * 86400000;
   const gaps = new Set<string>();
-  let halted = false;
   async function read<T>(path: string, label: string): Promise<T | null> {
     if (halted) return null;
     try {
       return (await request(path)) as T;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Request failed";
-      if (/rate limit|401|Network error/.test(msg)) halted = true;
-      gaps.add(label + " - " + msg + (halted ? ". Collection stopped." : ""));
+      const fatal = /rate limit|401|Network error/.test(msg);
+      if (fatal) halted = true;
+      gaps.add(label + " - " + msg + (fatal ? ". Collection stopped." : ""));
       return null;
     }
   }
   const meta = await read<{ id: number }>("", "Repository");
   if (!meta)
     throw new Error(
-      [...gaps].join(" ") +
+      [...gaps].sort().join(" ") +
         ". Verify the repository and existing GitHub read access or use --input export.json offline.",
     );
+  const pulls = new Map<number, Promise<RawPR | null>>();
+  function cachedRead<K, V>(
+    cache: Map<K, Promise<V | null>>,
+    key: K,
+    path: string,
+    label: string,
+  ) {
+    let pending = cache.get(key);
+    if (!pending) {
+      pending = read<V>(path, label);
+      cache.set(key, pending);
+    }
+    return pending;
+  }
+  function detail(n: number) {
+    return cachedRead(pulls, n, "/pulls/" + n, "PR " + n);
+  }
+  let targetCreatedAt = NaN;
+  if (pr) {
+    const target = await detail(pr);
+    if (!target) {
+      const reason = [...gaps].sort().join(" ");
+      throw new Error(
+        (reason ? reason + ". " : "") +
+          "Verify the pull request and existing GitHub read access or use --input export.json offline.",
+      );
+    }
+    targetCreatedAt = Date.parse(target.created_at);
+  }
   const raw = new Map<number, RawRun>();
   async function window(start: number, end: number): Promise<void> {
     const range = iso(start) + ".." + iso(end);
@@ -152,29 +229,28 @@ export async function collect(
     }
   }
   await window(since, until - 1000);
-  const pulls = new Map<number, RawPR | null>();
-  const runs: Run[] = [];
+  const commits = new Map<string, Promise<RawPR[] | null>>();
+  function commitPulls(sha: string) {
+    return cachedRead(
+      commits,
+      sha,
+      "/commits/" + sha + "/pulls?per_page=100",
+      "Commit " + sha,
+    );
+  }
   const ordered = [...raw.values()].sort((a, b) =>
     a.created_at.localeCompare(b.created_at),
   );
-  async function detail(n: number) {
-    if (!pulls.has(n))
-      pulls.set(n, await read<RawPR>("/pulls/" + n, "PR " + n));
-    return pulls.get(n);
-  }
-  if (pr) await detail(pr);
-  for (const r of ordered) {
-    if (halted) break;
+  async function processRun(r: RawRun): Promise<Run[]> {
+    if (halted) return [];
     let refs = r.pull_requests ?? [];
     if (
       !refs.length &&
       r.event === "pull_request" &&
-      /^[a-f0-9]{40,64}$/.test(r.head_sha)
+      /^[a-f0-9]{40,64}$/.test(r.head_sha) &&
+      !(Date.parse(r.created_at) < targetCreatedAt)
     ) {
-      const candidates = await read<RawPR[]>(
-        "/commits/" + r.head_sha + "/pulls?per_page=100",
-        "Commit for run " + r.id,
-      );
+      const candidates = await commitPulls(r.head_sha);
       refs =
         candidates?.length === 1 && candidates[0].head.sha === r.head_sha
           ? candidates
@@ -198,11 +274,12 @@ export async function collect(
         headSha = head;
       }
     }
-    if (pr && number !== pr) continue;
+    if (pr && number !== pr) return [];
     if (!r.run_attempt) {
       gaps.add("Missing attempt for run " + r.id);
-      continue;
+      return [];
     }
+    const result: Run[] = [];
     for (let a = 1; a <= r.run_attempt && !halted; a++) {
       const jobs = new Map<number, RawJob>();
       for (let page = 1; !halted; page++) {
@@ -223,7 +300,7 @@ export async function collect(
           break;
         }
       }
-      runs.push({
+      result.push({
         id: r.id,
         workflowId: r.workflow_id,
         workflow: r.path.split("@")[0],
@@ -251,9 +328,16 @@ export async function collect(
         })),
       });
     }
+    return result;
   }
+  const runs = (await mapLimit(ordered, 4, processRun)).flat();
+  const resolvedPulls = await Promise.all(
+    [...pulls.entries()].map(
+      async ([number, pending]) => [number, await pending] as const,
+    ),
+  );
   const summaries: Scan["pulls"] = [];
-  for (const [number, p] of pulls) {
+  for (const [number, p] of resolvedPulls) {
     if (!p) continue;
     const linked = runs.filter((r) => r.pr === number);
     const elapsed = Date.parse(linked[0]?.createdAt) - Date.parse(p.created_at);
@@ -267,6 +351,7 @@ export async function collect(
       complete: firstKnown && linked.some((r) => r.headSha === p.head.sha),
     });
   }
+  summaries.sort((a, b) => a.number - b.number);
   return parse(
     input,
     {
@@ -277,7 +362,7 @@ export async function collect(
       until: iso(until),
       runs,
       pulls: summaries,
-      gaps: [...gaps],
+      gaps: [...gaps].sort(),
     },
     "GitHub metadata",
   );

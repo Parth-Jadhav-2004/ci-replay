@@ -176,6 +176,11 @@ export function markdown(r: Report) {
       " overlapping pushes and " +
       m.duplicateTriggers +
       " possible duplicate triggers.",
+    "Qualifies at " +
+      r.thresholds.pushes +
+      " qualifying pushes across " +
+      r.thresholds.prs +
+      " PRs.",
     ...m.firstFailures.map(
       (f) =>
         "- " +
