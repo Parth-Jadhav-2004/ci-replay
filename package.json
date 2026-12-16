@@ -1,6 +1,6 @@
 {
   "name": "ci-replay",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Replay GitHub Actions failures and try reviewed TypeScript checks locally",
   "keywords": [
     "codex",

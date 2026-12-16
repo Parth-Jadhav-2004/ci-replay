@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [1.4.0](https://github.com/Parth-Jadhav-2004/ci-replay/compare/v1.3.0...v1.4.0)
 
 - Add `--brief` to `audit` and `optimize` for smaller agent reports, and use it in the default skill workflow.
 - Collect GitHub Actions metadata with bounded concurrency, cached PR and commit lookups, fail-fast `--pr` validation and deterministic gaps and pull request ordering. Accept a single GitHub remote when `origin` is absent.
